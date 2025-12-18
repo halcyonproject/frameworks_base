@@ -1801,6 +1801,18 @@ public class AudioService extends IAudioService.Stub
         mPlaybackMonitor.registerPlaybackCallback(mPlaybackActivityMonitor, true);
 
         mMediaFocusControl = new MediaFocusControl(mPlaybackMonitor, isMultiFocus());
+        mContext.getContentResolver().registerContentObserver(
+                Settings.System.getUriFor(Settings.System.MULTI_AUDIO_FOCUS_ENABLED),
+                false,
+                new ContentObserver(new Handler(Looper.getMainLooper())) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        final boolean enabled = isMultiFocus();
+                        mMediaFocusControl.updateMultiAudioFocus(enabled);
+                        Log.i(TAG, "Multi audio focus " + (enabled ? "enabled" : "disabled"));
+                    }
+                },
+                UserHandle.USER_ALL);
 
         readAndSetLowRamDevice();
 
