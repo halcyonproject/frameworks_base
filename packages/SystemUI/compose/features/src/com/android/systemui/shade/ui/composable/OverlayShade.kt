@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.overscroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
@@ -112,8 +111,7 @@ fun ContentScope.OverlayShade(
                 enableTransparency = enableTransparency,
                 spec = panelSpec,
                 modifier =
-                    Modifier.overscroll(verticalOverscrollEffect)
-                        .element(panelElement)
+                    Modifier.element(panelElement)
                         .thenIf(TileRevealFlag.isEnabled) {
                             Modifier.motionDriver(
                                 contentScope = this@OverlayShade,

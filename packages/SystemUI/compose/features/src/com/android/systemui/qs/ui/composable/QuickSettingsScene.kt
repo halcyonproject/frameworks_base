@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -415,14 +414,17 @@ private fun ContentScope.QuickSettingsContent(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier =
-                Modifier.fillMaxSize().overscroll(verticalOverscrollEffect).padding(navBarInsets),
+            modifier = Modifier.fillMaxSize().padding(navBarInsets),
         ) {
             Box(modifier = Modifier.fillMaxSize().weight(1f)) {
                 Column(
                     modifier =
                         Modifier.disableSwipesWhenScrolling()
-                            .verticalScroll(scrollState, enabled = isScrollable)
+                            .verticalScroll(
+                                state = scrollState,
+                                overscrollEffect = null,
+                                enabled = isScrollable,
+                            )
                             .clipScrollableContainer(Orientation.Horizontal)
                             .fillMaxWidth()
                             .wrapContentHeight(unbounded = true)
