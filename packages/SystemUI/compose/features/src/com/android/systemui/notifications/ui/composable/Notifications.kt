@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.withoutVisualEffect
@@ -477,17 +476,6 @@ fun ContentScope.NestedScrollingNotificationPanel(
         modifier =
             modifier
                 .element(Notifications.Elements.NotificationScrim)
-                // Only apply visual effects when the background is drawn.
-                .thenIf(shouldDrawScrimBackground) {
-                    // Apply overscroll visuals (visuals only, no event handling):
-                    Modifier.thenIf(useVerticalOverscrollEffect) {
-                            // SceneContainer transitions
-                            Modifier.overscroll(verticalOverscrollEffect)
-                        }
-                        .overscroll(scrollingContentOverscrollEffect) // Content scrolling
-                        .overscroll(shortContentOverscrollEffect) // Short/Empty content swipes
-                        .overscroll(expansionOverscrollEffect) // Child swipe-to-expand gesture
-                }
                 .thenIf(onEmptySpaceClick != null) {
                     Modifier.clickable(
                         interactionSource = interactionSource,

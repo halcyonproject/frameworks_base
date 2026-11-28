@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -79,7 +78,6 @@ import com.android.compose.animation.scene.UserActionResult
 import com.android.compose.animation.scene.animateContentFloatAsState
 import com.android.compose.animation.scene.rememberMutableSceneTransitionLayoutState
 import com.android.compose.animation.scene.transitions
-import com.android.compose.gesture.effect.OffsetOverscrollEffect
 import com.android.compose.gesture.effect.rememberOffsetOverscrollEffect
 import com.android.compose.gesture.gesturesDisabled
 import com.android.compose.lifecycle.DisposableEffectWithLifecycle
@@ -386,17 +384,7 @@ private fun ContentScope.SingleShade(
         val scrollingContentOverscrollEffect = rememberOffsetOverscrollEffect()
         val shortContentOverscrollEffect = rememberOffsetOverscrollEffect()
 
-        // This lambda is automatically remembered by the compiler, staying stable and preventing
-        // unnecessary recompositions while still reacting to overscroll changes.
-        val visualOffsetProvider: Density.() -> Int = {
-            val totalOverscroll =
-                scrollingContentOverscrollEffect.overscrollDistance +
-                    shortContentOverscrollEffect.overscrollDistance +
-                    (((verticalOverscrollEffect as? OffsetOverscrollEffect)?.overscrollDistance)
-                        ?: 0f)
-
-            OffsetOverscrollEffect.computeOffset(density = this, totalOverscroll)
-        }
+        val visualOffsetProvider: Density.() -> Int = { 0 }
 
         ShadePanelScrim(viewModel.isTransparencyEnabled)
         SingleShadeNestedScrollLayout(
@@ -690,7 +678,7 @@ private fun ContentScope.SplitShade(
             )
 
             Row(
-                modifier = Modifier.overscroll(verticalOverscrollEffect).fillMaxWidth().weight(1f)
+                modifier = Modifier.fillMaxWidth().weight(1f)
             ) {
                 Box(
                     modifier =
