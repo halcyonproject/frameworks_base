@@ -30,6 +30,7 @@ import com.android.systemui.window.shared.model.BlurEffect
 import dagger.Module
 import dagger.Provides
 import javax.inject.Named
+import kotlin.math.abs
 
 typealias BlurAppliedListener = (BlurEffect) -> Unit
 
@@ -104,15 +105,21 @@ class DefaultBlurChoreographer(
     override fun applyBlur(blurEffect: BlurEffect) {
         Assert.isMainThread()
         val newBlurRadius = blurEffect.radius.toInt()
+        val isSameRadius = lastScheduledBlurEffect.radius.toInt() == newBlurRadius
+        val isSameScale =
+            blurEffect.scale == lastScheduledBlurEffect.scale ||
+                (blurEffect.scale != 1f &&
+                    abs(lastScheduledBlurEffect.scale - blurEffect.scale) < 0.001f)
+        val isSameAsLast = isSameRadius && isSameScale
         // Expectation is that we schedule only one frame callback per frame
         if (wasUpdateScheduledForThisFrame) {
             // Update this value so that the frame callback picks up this value when it runs
-            if (lastScheduledBlurEffect != blurEffect) {
+            if (!isSameAsLast) {
                 Log.w(TAG, "Multiple blur values emitted in the same frame")
             }
             lastScheduledBlurEffect = blurEffect
             return
-        } else if (lastScheduledBlurEffect == blurEffect) {
+        } else if (isSameAsLast) {
             logger.logSkipApplyBlur(
                 blurEffect,
                 wasUpdateScheduledForThisFrame,

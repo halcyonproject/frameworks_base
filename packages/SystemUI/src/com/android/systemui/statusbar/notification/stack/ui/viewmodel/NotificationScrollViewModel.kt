@@ -64,6 +64,7 @@ import com.android.systemui.util.kotlin.ActivatableFlowDumperImpl
 import com.android.systemui.util.state.ObservableState
 import com.android.systemui.util.state.combine
 import com.android.systemui.utils.coroutines.flow.flatMapLatestConflated
+import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import dagger.Lazy
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -97,6 +98,7 @@ constructor(
     // TODO(b/336364825) Remove Lazy when SceneContainerFlag is released. While the flag is off,
     //  creating this object too early results in a crash.
     keyguardInteractor: Lazy<KeyguardInteractor>,
+    private val windowRootViewBlurInteractor: WindowRootViewBlurInteractor,
     @ShadeDisplayAware configurationInteractor: ConfigurationInteractor,
     @ShadeDisplayAware private val context: Context,
 ) :
@@ -362,11 +364,14 @@ constructor(
     /** Blur radius to be applied to Notifications. */
     val blurRadius: Flow<Float> =
         combine(
-            blurFraction,
-            configuration.getDimensionPixelSize(R.dimen.max_shade_content_blur_radius),
-        ) { fraction, maxRadius ->
-            fraction * maxRadius
-        }
+                blurFraction,
+                expandFraction.map { it > 0f }.distinctUntilChanged(),
+                windowRootViewBlurInteractor.isBlurCurrentlySupported,
+                configuration.getDimensionPixelSize(R.dimen.max_shade_content_blur_radius),
+            ) { fraction, isNotificationsVisible, isBlurSupported, maxRadius ->
+                if (isNotificationsVisible && isBlurSupported) fraction * maxRadius else 0f
+            }
+            .distinctUntilChanged()
 
     private val brightnessMirrorShowing: Flow<Boolean> =
         if (SceneContainerFlag.isEnabled) {

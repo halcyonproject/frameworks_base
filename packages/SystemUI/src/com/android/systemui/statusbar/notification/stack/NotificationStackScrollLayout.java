@@ -6664,7 +6664,9 @@ public class NotificationStackScrollLayout
                             bottomRadius, bottomRadius, bottomRadius, bottomRadius},
                     Path.Direction.CW);
         }
-        invalidate();
+        if (mAmbientState.getExpansionFraction() > 0f || mTopHeadsUpRow != null) {
+            invalidate();
+        }
     }
 
     @Override

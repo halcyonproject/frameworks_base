@@ -238,10 +238,11 @@ private fun ContentScope.QuickSettingsScene(
     val onlyPunchHolesInThisScene =
         layoutState.isTransitioningBetween(Scenes.Gone, Scenes.QuickSettings) ||
             layoutState.isTransitioningBetween(Scenes.Lockscreen, Scenes.QuickSettings)
+    val blurRadiusDp = with(LocalDensity.current) { animatedBlurRadiusPx.toDp() }
     Box(
         modifier
             .fillMaxSize()
-            .blur(with(LocalDensity.current) { animatedBlurRadiusPx.toDp() })
+            .thenIf(animatedBlurRadiusPx > 0f) { Modifier.blur(blurRadiusDp) }
             .thenIf(onlyPunchHolesInThisScene) {
                 // Render the scene to an offscreen buffer so that BlendMode.DstOut only clears
                 // this scene (and not the one under it) during a scene transition.

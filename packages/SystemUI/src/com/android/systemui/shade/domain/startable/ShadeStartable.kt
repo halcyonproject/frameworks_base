@@ -70,10 +70,11 @@ constructor(
 
             combine(
                     shadeInteractor.anyExpansion,
+                    shadeInteractor.qsExpansion,
                     shadeModeInteractorProvider.get().shadeMode,
                     sceneInteractorProvider.get().isTransitionUserInputOngoing,
                     sceneInteractorProvider.get().transitionStateFlow,
-                ) { panelExpansion, shadeMode, tracking, transitionState ->
+                ) { panelExpansion, qsExpansion, shadeMode, tracking, transitionState ->
                     val fraction =
                         if (transitionState.isIdle(Scenes.Lockscreen)) {
                             1f
@@ -93,6 +94,7 @@ constructor(
                         } else {
                             panelExpansion
                         }
+                    depthController.setSceneExpansions(qsExpansion, panelExpansion)
                     shadeExpansionStateManager.onPanelExpansionChanged(
                         fraction = fraction,
                         expanded = fraction > 0f,
@@ -100,16 +102,6 @@ constructor(
                     )
                 }
                 .launchIn(applicationScope)
-
-            applicationScope.launch {
-                shadeInteractor.qsExpansion.collect { depthController.qsPanelExpansion = it }
-            }
-
-            applicationScope.launch {
-                shadeInteractor.anyExpansion.collect {
-                    depthController.transitionToFullShadeProgress = it
-                }
-            }
         }
     }
 
