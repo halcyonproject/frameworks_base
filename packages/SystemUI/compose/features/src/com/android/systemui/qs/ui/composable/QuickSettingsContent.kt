@@ -35,9 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.window.core.layout.WindowSizeClass
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.gesture.gesturesDisabled
 import com.android.compose.modifiers.thenIf
+import com.android.compose.windowsizeclass.LocalWindowSizeClass
 import com.android.systemui.brightness.ui.compose.BrightnessSliderContainer
 import com.android.systemui.brightness.ui.compose.ContainerColors
 import com.android.systemui.compose.modifiers.sysuiResTag
@@ -146,6 +148,10 @@ private fun QuickSettingsPanelLayout(
     modifier: Modifier = Modifier,
 ) {
     val isNestUi = LocalNestUiQsStyle.current
+    val isWideScreen =
+        LocalWindowSizeClass.current.isWidthAtLeastBreakpoint(
+            WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
+        )
     if (mediaInRow) {
         Column(
             verticalArrangement = spacedBy(QuickSettingsShade.Dimensions.VerticalPadding),
@@ -187,7 +193,7 @@ private fun QuickSettingsPanelLayout(
                 verticalArrangement = spacedBy(QuickSettingsShade.Dimensions.VerticalPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier =
-                    Modifier.thenIf(isNestUi) { Modifier.widthIn(max = maxContentWidth) }
+                    Modifier.thenIf(isNestUi && isWideScreen) { Modifier.widthIn(max = maxContentWidth) }
                         .fillMaxWidth(),
             ) {
                 if (!isNestUi) {

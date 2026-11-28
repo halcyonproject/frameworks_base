@@ -16,8 +16,6 @@
 
 package com.android.systemui.qs.panels.ui.compose
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -54,61 +52,59 @@ fun ContentScope.QuickQuickSettings(
     val scope = rememberCoroutineScope()
 
     val isNestUi = LocalNestUiQsStyle.current
-    BoxWithConstraints(modifier = modifier) {
-        val totalWidth = maxWidth
-        val columnSpacing =
+    val tileHeight = CommonTileDefaults.TileHeight
+    val nestUiColumnSpacing = dimensionResource(R.dimen.nestui_qs_tile_margin_horizontal)
+    val columnSpacing =
+        if (isNestUi) nestUiColumnSpacing
+        else dimensionResource(R.dimen.qs_tile_margin_horizontal)
+    val rowSpacing =
+        if (isNestUi) dimensionResource(R.dimen.nestui_qs_tile_margin_vertical)
+        else dimensionResource(R.dimen.qs_tile_margin_vertical)
+
+    GridAnchor()
+
+    val bounceables =
+        remember(sizedTiles) { List(sizedTiles.size) { BounceableTileViewModel() } }
+    val spans by remember(sizedTiles) { derivedStateOf { sizedTiles.fastMap { it.width } } }
+    VerticalSpannedGrid(
+        columns = columns,
+        columnSpacing = columnSpacing,
+        rowSpacing = rowSpacing,
+        spans = spans,
+        modifier = modifier.fillMaxWidth().sysuiResTag("qqs_tile_layout"),
+        keys = { sizedTiles[it].tile.spec },
+        columnSpacingProvider =
             if (isNestUi && columns == 4) {
-                val tileHeight = CommonTileDefaults.TileHeight
-                val computedGap = (totalWidth - tileHeight * 4) / 3
-                if (computedGap >= 8.dp) computedGap
-                else dimensionResource(R.dimen.nestui_qs_tile_margin_horizontal)
-            } else if (isNestUi) {
-                dimensionResource(R.dimen.nestui_qs_tile_margin_horizontal)
+                { crossAxisSizePx ->
+                    val totalWidth = crossAxisSizePx.toDp()
+                    val computedGap = (totalWidth - tileHeight * 4) / 3
+                    if (computedGap >= 8.dp) computedGap else nestUiColumnSpacing
+                }
             } else {
-                dimensionResource(R.dimen.qs_tile_margin_horizontal)
-            }
-        val rowSpacing =
-            if (isNestUi) {
-                dimensionResource(R.dimen.nestui_qs_tile_margin_vertical)
-            } else {
-                dimensionResource(R.dimen.qs_tile_margin_vertical)
-            }
-
-        GridAnchor()
-
-        val bounceables =
-            remember(sizedTiles) { List(sizedTiles.size) { BounceableTileViewModel() } }
-        val spans by remember(sizedTiles) { derivedStateOf { sizedTiles.fastMap { it.width } } }
-        VerticalSpannedGrid(
-            columns = columns,
-            columnSpacing = columnSpacing,
-            rowSpacing = rowSpacing,
-            spans = spans,
-            modifier = Modifier.fillMaxWidth().sysuiResTag("qqs_tile_layout"),
-            keys = { sizedTiles[it].tile.spec },
-        ) { spanIndex, column, isFirstInColumn, isLastInColumn ->
-            val it = sizedTiles[spanIndex]
-            Element(it.tile.spec.toElementKey(), Modifier) {
-                Tile(
-                    tile = it.tile,
-                    iconOnly = it.isIcon,
-                    squishiness = { squishiness },
-                    coroutineScope = scope,
-                    bounceableInfo =
-                        bounceables.bounceableInfo(
-                            it,
-                            index = spanIndex,
-                            column = column,
-                            columns = columns,
-                            isFirstInRow = isFirstInColumn,
-                            isLastInRow = isLastInColumn,
-                        ),
-                    tileHapticsViewModelFactory = viewModel.tileHapticsViewModelFactory,
-                    // There should be no QuickQuickSettings when the details view is enabled.
-                    detailsViewModel = null,
-                    isVisible = listening,
-                )
-            }
+                null
+            },
+    ) { spanIndex, column, isFirstInColumn, isLastInColumn ->
+        val it = sizedTiles[spanIndex]
+        Element(it.tile.spec.toElementKey(), Modifier) {
+            Tile(
+                tile = it.tile,
+                iconOnly = it.isIcon,
+                squishiness = { squishiness },
+                coroutineScope = scope,
+                bounceableInfo =
+                    bounceables.bounceableInfo(
+                        it,
+                        index = spanIndex,
+                        column = column,
+                        columns = columns,
+                        isFirstInRow = isFirstInColumn,
+                        isLastInRow = isLastInColumn,
+                    ),
+                tileHapticsViewModelFactory = viewModel.tileHapticsViewModelFactory,
+                // There should be no QuickQuickSettings when the details view is enabled.
+                detailsViewModel = null,
+                isVisible = listening,
+            )
         }
     }
 

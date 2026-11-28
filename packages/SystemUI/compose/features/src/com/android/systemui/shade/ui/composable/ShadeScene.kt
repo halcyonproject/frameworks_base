@@ -69,6 +69,7 @@ import androidx.compose.ui.util.fastCoerceAtLeast
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.window.core.layout.WindowSizeClass
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementKey
 import com.android.compose.animation.scene.LowestZIndexContentPicker
@@ -87,6 +88,7 @@ import com.android.compose.modifiers.animateContentSizeNoClip
 import com.android.compose.modifiers.height
 import com.android.compose.modifiers.padding
 import com.android.compose.modifiers.thenIf
+import com.android.compose.windowsizeclass.LocalWindowSizeClass
 import com.android.internal.jank.InteractionJankMonitor
 import com.android.systemui.brightness.ui.compose.AutoBrightnessController
 import com.android.systemui.brightness.ui.compose.BrightnessSliderContainer
@@ -554,6 +556,10 @@ private fun MediaAndQqsLayout(
     brightness: (@Composable () -> Unit)? = null,
 ) {
     val isNestUi = LocalNestUiQsStyle.current
+    val isWideScreen =
+        LocalWindowSizeClass.current.isWidthAtLeastBreakpoint(
+            WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
+        )
     val modifierAnimated =
         modifier.animateContentSizeNoClip(MaterialTheme.motionScheme.defaultSpatialSpec())
     if (mediaInRow) {
@@ -600,7 +606,7 @@ private fun MediaAndQqsLayout(
         ) {
             Column(
                 modifier =
-                    Modifier.thenIf(isNestUi) { Modifier.widthIn(max = maxContentWidth) }
+                    Modifier.thenIf(isNestUi && isWideScreen) { Modifier.widthIn(max = maxContentWidth) }
                         .fillMaxWidth(),
                 verticalArrangement = spacedBy(16.dp),
             ) {

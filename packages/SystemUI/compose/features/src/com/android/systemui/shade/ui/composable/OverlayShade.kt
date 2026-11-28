@@ -61,6 +61,7 @@ import com.android.systemui.shade.ui.composable.OverlayShade.Colors
 import com.android.systemui.shade.ui.composable.OverlayShade.Dimensions
 import com.android.systemui.shade.ui.composable.OverlayShade.rememberShadeExpansionMotion
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Renders a lightweight shade UI container, as an overlay. */
 @Composable
@@ -91,6 +92,16 @@ fun ContentScope.OverlayShade(
     Box(modifier) {
         OverlayScrim(showBackgroundColor = enableTransparency, onClicked = onScrimClicked)
 
+        val lastEmittedBounds = remember {
+            object {
+                var left = Int.MIN_VALUE
+                var top = Int.MIN_VALUE
+                var right = Int.MIN_VALUE
+                var bottom = Int.MIN_VALUE
+                var topRadius = Int.MIN_VALUE
+                var bottomRadius = Int.MIN_VALUE
+            }
+        }
         Box(
             modifier =
                 Modifier.fillMaxSize()
@@ -110,8 +121,6 @@ fun ContentScope.OverlayShade(
                             )
                         }
                         .width(panelWidth)
-                        // TODO(440566878): Investigate if this can be optimized by replacing with
-                        // onLayoutRectChanged.
                         .onPlaced { coordinates ->
                             val bounds = coordinates.boundsInWindow()
                             val isTopRounded = panelSpec.isFloating
@@ -122,7 +131,28 @@ fun ContentScope.OverlayShade(
                                     min(panelCornerRadiusPx, bounds.height)
                                 }
                             val topCornerRadius = if (isTopRounded) bottomCornerRadius else 0f
-                            onBackgroundPlaced(bounds, topCornerRadius, bottomCornerRadius)
+                            val l = bounds.left.roundToInt()
+                            val t = bounds.top.roundToInt()
+                            val r = bounds.right.roundToInt()
+                            val b = bounds.bottom.roundToInt()
+                            val tr = topCornerRadius.roundToInt()
+                            val br = bottomCornerRadius.roundToInt()
+                            if (
+                                l != lastEmittedBounds.left ||
+                                    t != lastEmittedBounds.top ||
+                                    r != lastEmittedBounds.right ||
+                                    b != lastEmittedBounds.bottom ||
+                                    tr != lastEmittedBounds.topRadius ||
+                                    br != lastEmittedBounds.bottomRadius
+                            ) {
+                                lastEmittedBounds.left = l
+                                lastEmittedBounds.top = t
+                                lastEmittedBounds.right = r
+                                lastEmittedBounds.bottom = b
+                                lastEmittedBounds.topRadius = tr
+                                lastEmittedBounds.bottomRadius = br
+                                onBackgroundPlaced(bounds, topCornerRadius, bottomCornerRadius)
+                            }
                         },
                 header = header.takeIf { isFullWidth },
                 content = {
