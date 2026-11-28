@@ -80,7 +80,9 @@ import com.android.systemui.common.ui.compose.gestures.dragSpy
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.flags.QsEditModeFocusFixes
 import com.android.systemui.qs.flags.QsEditModeHoverFixes
+import com.android.systemui.qs.panels.style.LocalNestUiQsStyle
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.InactiveTileCornerRadius
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
 import com.android.systemui.qs.panels.ui.compose.selection.SelectionDefaults.BADGE_ANGLE_RAD
 import com.android.systemui.qs.panels.ui.compose.selection.SelectionDefaults.BadgeIconSize
 import com.android.systemui.qs.panels.ui.compose.selection.SelectionDefaults.BadgeSize
@@ -133,12 +135,14 @@ fun InteractiveTileContainer(
     val isIdle = transition.currentState == transition.targetState
     val isDraggable = tileState == Selected
     val isClickable = tileState == Selected || tileState == Removable
+    val borderCornerRadius =
+        if (LocalNestUiQsStyle.current) TileHeight / 2 else InactiveTileCornerRadius
 
     Box(
         modifier.resizable(tileState == Selected, resizingState).selectionBorder(
             selectionColor = MaterialTheme.colorScheme.primary,
             selectionBorderWidth = SelectedBorderWidth,
-            cornerRadius = InactiveTileCornerRadius,
+            cornerRadius = borderCornerRadius,
         ) {
             selectionBorderAlpha
         }

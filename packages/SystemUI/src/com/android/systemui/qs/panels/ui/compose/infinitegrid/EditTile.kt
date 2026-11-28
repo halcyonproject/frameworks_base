@@ -48,6 +48,7 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -605,10 +606,15 @@ private fun CurrentTilesGrid(
     onEditAction: (EditAction) -> Unit,
 ) {
     val currentListState by rememberUpdatedState(listState)
+    val isNestUi = LocalNestUiQsStyle.current
+    val nestUiHorizontalFallback = dimensionResource(R.dimen.nestui_qs_tile_margin_horizontal)
+    val verticalSpacing =
+        if (isNestUi) dimensionResource(R.dimen.nestui_qs_tile_margin_vertical)
+        else TileArrangementPadding
     val totalRows = listState.tiles.lastOrNull()?.row ?: 0
     val totalHeight by
         animateDpAsState(
-            gridHeight(totalRows + 1, TileHeight, TileArrangementPadding, CurrentTilesGridPadding),
+            gridHeight(totalRows + 1, TileHeight, verticalSpacing, CurrentTilesGridPadding),
             label = "QSEditCurrentTilesGridHeight",
         )
     val gridState = rememberLazyGridState()
@@ -616,52 +622,70 @@ private fun CurrentTilesGrid(
     val coroutineScope = rememberCoroutineScope()
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    TileLazyGrid(
-        state = gridState,
-        columns = GridCells.Fixed(listState.columns),
-        contentPadding = PaddingValues(CurrentTilesGridPadding),
-        modifier =
-            Modifier.fillMaxWidth()
-                .height { totalHeight.roundToPx() }
-                .border(
-                    width = 2.dp,
-                    color = primaryColor,
-                    shape = RoundedCornerShape(GridBackgroundCornerRadius),
-                )
-                .dragAndDropTileList(gridState, { gridContentOffset }, listState) { spec ->
-                    onEditAction(EditAction.SetTiles(currentListState.tileSpecs()))
-                    selectionState.select(spec)
-                }
-                .onGloballyPositioned { coordinates ->
-                    gridContentOffset = coordinates.positionInRoot()
-                }
-                .drawBehind {
-                    drawRoundRect(
-                        primaryColor,
-                        cornerRadius = CornerRadius(GridBackgroundCornerRadius.toPx()),
-                        alpha = .15f,
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val innerWidth = maxWidth - CurrentTilesGridPadding * 2
+        val horizontalSpacing =
+            if (isNestUi && listState.columns == 4) {
+                val computedGap = (innerWidth - TileHeight * 4) / 3
+                if (computedGap >= 8.dp) computedGap else nestUiHorizontalFallback
+            } else if (isNestUi) {
+                nestUiHorizontalFallback
+            } else {
+                TileArrangementPadding
+            }
+        TileLazyGrid(
+            state = gridState,
+            columns = GridCells.Fixed(listState.columns),
+            verticalSpacing = verticalSpacing,
+            horizontalSpacing = horizontalSpacing,
+            contentPadding = PaddingValues(CurrentTilesGridPadding),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height { totalHeight.roundToPx() }
+                    .border(
+                        width = 2.dp,
+                        color = primaryColor,
+                        shape = RoundedCornerShape(GridBackgroundCornerRadius),
                     )
-                }
-                .sysuiResTag(CURRENT_TILES_GRID_TEST_TAG),
-    ) {
-        EditTiles(
-            listState = listState,
-            selectionState = selectionState,
-            gridState = gridState,
-            coroutineScope = coroutineScope,
-            onRemoveTile = { onEditAction(EditAction.RemoveTile(it)) },
-        ) { resizingOperation ->
-            when (resizingOperation) {
-                is TemporaryResizeOperation -> {
-                    currentListState.resizeTile(resizingOperation.spec, resizingOperation.toIcon)
-                }
-                is FinalResizeOperation -> {
-                    with(resizingOperation) {
-                        // Commit the new size of the tile IF the size changed. Do this check before
-                        // a snapshot is taken to avoid saving an unnecessary snapshot
-                        val isIcon = spec !in listState.largeTilesSpecs
-                        if (isIcon != toIcon) {
-                            onEditAction(EditAction.ResizeTile(spec, toIcon))
+                    .dragAndDropTileList(gridState, { gridContentOffset }, listState) { spec ->
+                        onEditAction(EditAction.SetTiles(currentListState.tileSpecs()))
+                        selectionState.select(spec)
+                    }
+                    .onGloballyPositioned { coordinates ->
+                        gridContentOffset = coordinates.positionInRoot()
+                    }
+                    .drawBehind {
+                        drawRoundRect(
+                            primaryColor,
+                            cornerRadius = CornerRadius(GridBackgroundCornerRadius.toPx()),
+                            alpha = .15f,
+                        )
+                    }
+                    .sysuiResTag(CURRENT_TILES_GRID_TEST_TAG),
+        ) {
+            EditTiles(
+                listState = listState,
+                selectionState = selectionState,
+                gridState = gridState,
+                coroutineScope = coroutineScope,
+                horizontalSpacing = horizontalSpacing,
+                onRemoveTile = { onEditAction(EditAction.RemoveTile(it)) },
+            ) { resizingOperation ->
+                when (resizingOperation) {
+                    is TemporaryResizeOperation -> {
+                        currentListState.resizeTile(
+                            resizingOperation.spec,
+                            resizingOperation.toIcon,
+                        )
+                    }
+                    is FinalResizeOperation -> {
+                        with(resizingOperation) {
+                            // Commit the new size of the tile IF the size changed. Do this check
+                            // before a snapshot is taken to avoid saving an unnecessary snapshot
+                            val isIcon = spec !in listState.largeTilesSpecs
+                            if (isIcon != toIcon) {
+                                onEditAction(EditAction.ResizeTile(spec, toIcon))
+                            }
                         }
                     }
                 }
@@ -675,14 +699,16 @@ private fun TileLazyGrid(
     columns: GridCells,
     modifier: Modifier = Modifier,
     state: LazyGridState = rememberLazyGridState(),
+    verticalSpacing: Dp = TileArrangementPadding,
+    horizontalSpacing: Dp = TileArrangementPadding,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: LazyGridScope.() -> Unit,
 ) {
     LazyVerticalGrid(
         state = state,
         columns = columns,
-        verticalArrangement = spacedBy(TileArrangementPadding),
-        horizontalArrangement = spacedBy(TileArrangementPadding),
+        verticalArrangement = spacedBy(verticalSpacing),
+        horizontalArrangement = spacedBy(horizontalSpacing),
         contentPadding = contentPadding,
         userScrollEnabled = false,
         modifier = modifier,
@@ -853,6 +879,7 @@ fun LazyGridScope.EditTiles(
     selectionState: MutableSelectionState,
     gridState: LazyGridState,
     coroutineScope: CoroutineScope,
+    horizontalSpacing: Dp = TileArrangementPadding,
     onRemoveTile: (TileSpec) -> Unit,
     onResize: (operation: ResizeOperation) -> Unit,
 ) {
@@ -890,6 +917,7 @@ fun LazyGridScope.EditTiles(
                         onRemoveTile = onRemoveTile,
                         coroutineScope = coroutineScope,
                         largeTilesSpan = listState.largeTilesSpan,
+                        horizontalSpacing = horizontalSpacing,
                     )
                 }
             is SpacerGridCell ->
@@ -928,6 +956,7 @@ private fun LazyGridItemScope.TileGridCell(
     onRemoveTile: (TileSpec) -> Unit,
     coroutineScope: CoroutineScope,
     largeTilesSpan: Int,
+    horizontalSpacing: Dp = TileArrangementPadding,
     modifier: Modifier = Modifier,
 ) {
     val stateDescription = stringResource(id = R.string.accessibility_qs_edit_position, index + 1)
@@ -947,7 +976,7 @@ private fun LazyGridItemScope.TileGridCell(
         }
     }
 
-    val tilePadding = with(LocalDensity.current) { TileArrangementPadding.roundToPx() }
+    val tilePadding = with(LocalDensity.current) { horizontalSpacing.roundToPx() }
     var anchorsData: QSDragAnchorsData? by remember { mutableStateOf(null) }
 
     val scope = rememberCoroutineScope()
@@ -1169,7 +1198,8 @@ private fun AvailableTileGridCell(
                 }
                 .sysuiResTag(AVAILABLE_TILE_TEST_TAG),
     ) {
-        Box(Modifier.fillMaxWidth().height(TileHeight)) {
+        val isNestUi = LocalNestUiQsStyle.current
+        Box(if (isNestUi) Modifier.size(TileHeight) else Modifier.fillMaxWidth().height(TileHeight)) {
             val draggableModifier =
                 if (cell.isCurrent || !canLayoutTile) {
                     Modifier
@@ -1338,7 +1368,7 @@ fun EditTile(
                         placeable.placeRelative(startPadding.roundToInt(), 0)
                     }
                 }
-                .largeTilePadding(),
+                .largeTilePadding(tile.isDualTarget),
     ) {
         // Icon
         Box(
