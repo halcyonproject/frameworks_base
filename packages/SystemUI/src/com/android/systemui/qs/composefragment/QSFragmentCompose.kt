@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -992,16 +993,30 @@ constructor(
 
     @Composable
     private fun EditModeElement(modifier: Modifier = Modifier) {
-        // No need for top padding, the Scaffold inside takes care of the correct insets
-        val horizontalPadding = QuickSettingsShade.Dimensions.HorizontalPadding
-        EditMode(
-            viewModel = viewModel.containerViewModel.editModeViewModel,
+        val isNestUi = LocalNestUiQsStyle.current
+        val isWideScreen = LocalConfiguration.current.screenWidthDp >= 600
+        val horizontalPadding =
+            if (isWideScreen) QuickSettingsShade.Dimensions.HorizontalPadding
+            else qsHorizontalMargin()
+        val maxEditWidth = dimensionResource(id = R.dimen.nestui_qs_max_content_width) + 20.dp
+        Box(
+            contentAlignment = Alignment.TopCenter,
             modifier =
                 modifier
                     .fillMaxWidth()
                     .padding(horizontal = { horizontalPadding.roundToPx() })
                     .padding(top = { viewModel.qqsHeaderHeight }),
-        )
+        ) {
+            // No need for top padding, the Scaffold inside takes care of the correct insets
+            EditMode(
+                viewModel = viewModel.containerViewModel.editModeViewModel,
+                modifier =
+                    Modifier.thenIf(isNestUi && isWideScreen) {
+                            Modifier.widthIn(max = maxEditWidth)
+                        }
+                        .fillMaxWidth(),
+            )
+        }
     }
 
     private fun Modifier.collapseExpandSemanticAction(label: String): Modifier {

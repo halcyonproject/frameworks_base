@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -87,6 +88,8 @@ import com.android.systemui.brightness.ui.compose.BrightnessSliderContainer
 import com.android.systemui.brightness.ui.compose.BrightnessSliderDimensions
 import com.android.systemui.brightness.ui.compose.ContainerColors
 import com.android.systemui.brightness.ui.compose.LocalAutoBrightnessController
+import com.android.systemui.common.ui.compose.windowinsets.CutoutLocation
+import com.android.systemui.common.ui.compose.windowinsets.LocalDisplayCutout
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.development.ui.compose.BuildNumber
@@ -329,16 +332,36 @@ private fun ContentScope.QuickSettingsContainer(
     ) { state ->
         when (state) {
             ShadeBodyState.Editing -> {
-                EditMode(
-                    viewModel = containerViewModel.editModeViewModel,
+                val isNestUi = LocalNestUiQsStyle.current
+                val isFullWidthShade = LocalSceneContainerPreloadedResources.current.isFullWidthShade
+                val cutoutLocation = LocalDisplayCutout.current().location
+                val maxEditWidth =
+                    dimensionResource(id = R.dimen.nestui_qs_max_content_width) + 20.dp
+                val horizontalPadding =
+                    if (isFullWidthShade) dimensionResource(id = R.dimen.qs_horizontal_margin)
+                    else QuickSettingsShade.Dimensions.HorizontalPadding
+                Box(
+                    contentAlignment = Alignment.TopCenter,
                     modifier =
                         modifier
                             .fillMaxWidth()
+                            .thenIf(isFullWidthShade && cutoutLocation != CutoutLocation.CENTER) {
+                                Modifier.displayCutoutPadding()
+                            }
                             .padding(
-                                horizontal = QuickSettingsShade.Dimensions.HorizontalPadding,
+                                horizontal = horizontalPadding,
                                 vertical = QuickSettingsShade.Dimensions.VerticalPadding,
                             ),
-                )
+                ) {
+                    EditMode(
+                        viewModel = containerViewModel.editModeViewModel,
+                        modifier =
+                            Modifier.thenIf(isNestUi && !isFullWidthShade) {
+                                    Modifier.widthIn(max = maxEditWidth)
+                                }
+                                .fillMaxWidth(),
+                    )
+                }
             }
 
             ShadeBodyState.TileDetails -> {

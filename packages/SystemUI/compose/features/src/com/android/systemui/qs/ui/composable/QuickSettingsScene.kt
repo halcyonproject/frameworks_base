@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberScrollState
@@ -297,16 +298,42 @@ private fun ContentScope.QuickSettingsScene(
 
             scene(Edit) {
                 Element(Edit.rootElementKey, Modifier) {
+                    val isNestUi = LocalNestUiQsStyle.current
+                    val isWideScreen =
+                        LocalWindowSizeClass.current.isWidthAtLeastBreakpoint(
+                            WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
+                        )
+                    val cutoutLocation = LocalDisplayCutout.current().location
+                    val horizontalPadding =
+                        if (isWideScreen) QuickSettingsShade.Dimensions.HorizontalPadding
+                        else dimensionResource(id = R.dimen.qs_horizontal_margin)
+                    val maxEditWidth =
+                        dimensionResource(id = R.dimen.nestui_qs_max_content_width) + 20.dp
                     GridAnchor()
-                    EditMode(
-                        viewModel.qsContainerViewModel.editModeViewModel,
-                        Modifier.testTag("edit_mode_scene")
-                            .padding(horizontal = QuickSettingsShade.Dimensions.HorizontalPadding)
-                            .padding(
-                                top =
-                                    headerViewModel.statusBarHeightPx.toDp(LocalContext.current).dp
-                            ),
-                    )
+                    Box(
+                        contentAlignment = Alignment.TopCenter,
+                        modifier =
+                            Modifier.fillMaxSize()
+                                .thenIf(!isWideScreen && cutoutLocation != CutoutLocation.CENTER) {
+                                    Modifier.displayCutoutPadding()
+                                }
+                                .padding(horizontal = horizontalPadding)
+                                .padding(
+                                    top =
+                                        headerViewModel.statusBarHeightPx
+                                            .toDp(LocalContext.current)
+                                            .dp
+                                ),
+                    ) {
+                        EditMode(
+                            viewModel.qsContainerViewModel.editModeViewModel,
+                            Modifier.testTag("edit_mode_scene")
+                                .thenIf(isNestUi && isWideScreen) {
+                                    Modifier.widthIn(max = maxEditWidth)
+                                }
+                                .fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
