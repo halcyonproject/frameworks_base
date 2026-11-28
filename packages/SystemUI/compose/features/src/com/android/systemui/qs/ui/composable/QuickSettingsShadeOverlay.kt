@@ -441,9 +441,13 @@ private fun ContentScope.QuickSettingsLayout(
         VerticalSeparator(QuickSettingsShade.Dimensions.ToolbarBottomPadding)
 
         val scrollState = rememberScrollState()
-        val isScrollable =
-            layoutState.isIdle(Overlays.QuickSettingsShade) ||
-                layoutState.isTransitioning(from = Overlays.QuickSettingsShade)
+        val isScrollable by
+            remember(layoutState) {
+                derivedStateOf {
+                    layoutState.isIdle(Overlays.QuickSettingsShade) ||
+                        layoutState.isTransitioning(from = Overlays.QuickSettingsShade)
+                }
+            }
 
         LaunchedEffect(isScrollable) {
             if (!isScrollable) {
@@ -453,7 +457,12 @@ private fun ContentScope.QuickSettingsLayout(
 
         Column(
             modifier =
-                Modifier.fillMaxWidth().verticalScroll(scrollState, enabled = isScrollable)
+                Modifier.fillMaxWidth()
+                    .verticalScroll(
+                        state = scrollState,
+                        overscrollEffect = null,
+                        enabled = isScrollable,
+                    )
         ) {
             Media(
                 viewModelFactory = qsContainerViewModel.mediaViewModelFactory,

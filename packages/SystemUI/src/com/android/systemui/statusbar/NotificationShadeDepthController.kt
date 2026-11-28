@@ -153,24 +153,45 @@ constructor(
             )
         }
 
-    var qsPanelExpansion = 0f
+    private var _qsPanelExpansion = 0f
+    var qsPanelExpansion: Float
+        get() = _qsPanelExpansion
         set(value) {
             if (value.isNaN()) {
                 Log.w(TAG, "Invalid qs expansion")
                 return
             }
-            if (field == value) return
-            field = value
+            if (_qsPanelExpansion == value) return
+            _qsPanelExpansion = value
             scheduleUpdate()
         }
 
     /** How much we're transitioning to the full shade */
-    var transitionToFullShadeProgress = 0f
+    private var _transitionToFullShadeProgress = 0f
+    var transitionToFullShadeProgress: Float
+        get() = _transitionToFullShadeProgress
         set(value) {
-            if (field == value) return
-            field = value
+            if (_transitionToFullShadeProgress == value) return
+            _transitionToFullShadeProgress = value
             scheduleUpdate()
         }
+
+    fun setSceneExpansions(qsExpansion: Float, fullShadeProgress: Float) {
+        var changed = false
+        if (qsExpansion.isNaN()) {
+            Log.w(TAG, "Invalid qs expansion")
+        } else if (_qsPanelExpansion != qsExpansion) {
+            _qsPanelExpansion = qsExpansion
+            changed = true
+        }
+        if (_transitionToFullShadeProgress != fullShadeProgress) {
+            _transitionToFullShadeProgress = fullShadeProgress
+            changed = true
+        }
+        if (changed) {
+            scheduleUpdate()
+        }
+    }
 
     /**
      * When launching an app from the shade, the animations progress should affect how blurry the

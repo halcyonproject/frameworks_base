@@ -205,6 +205,7 @@ constructor(
             animateFloatAsState(targetValue = targetBlur, label = "Shade-blurRadius")
 
         val isNestUi by nestUiQsStyle.isNestUi.collectAsStateWithLifecycle()
+        val blurRadiusDp = with(LocalDensity.current) { animatedBlurRadiusPx.toDp() }
 
         CompositionLocalProvider(
             LocalNestUiQsStyle provides isNestUi,
@@ -217,7 +218,7 @@ constructor(
                 notificationsPlaceholderViewModel = notificationsPlaceholderViewModel,
                 notificationRulesParentViewModel = notificationRulesParentViewModel,
                 jankMonitor = jankMonitor,
-                modifier = modifier.blur(with(LocalDensity.current) { animatedBlurRadiusPx.toDp() }),
+                modifier = modifier.thenIf(animatedBlurRadiusPx > 0f) { Modifier.blur(blurRadiusDp) },
                 shadeSession = shadeSession,
             )
         }
