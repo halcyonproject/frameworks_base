@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -71,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.PlatformSliderDefaults
 import com.android.compose.animation.scene.ContentScope
@@ -79,7 +82,6 @@ import com.android.compose.animation.scene.UserAction
 import com.android.compose.animation.scene.UserActionResult
 import com.android.compose.animation.scene.content.state.TransitionState
 import com.android.compose.gesture.gesturesDisabled
-import com.android.compose.lifecycle.DisposableEffectWithLifecycle
 import com.android.compose.lifecycle.LaunchedEffectWithLifecycle
 import com.android.compose.modifiers.thenIf
 import com.android.systemui.brightness.ui.compose.AutoBrightnessController
@@ -87,6 +89,8 @@ import com.android.systemui.brightness.ui.compose.BrightnessSliderContainer
 import com.android.systemui.brightness.ui.compose.BrightnessSliderDimensions
 import com.android.systemui.brightness.ui.compose.ContainerColors
 import com.android.systemui.brightness.ui.compose.LocalAutoBrightnessController
+import com.android.systemui.common.ui.compose.windowinsets.CutoutLocation
+import com.android.systemui.common.ui.compose.windowinsets.LocalDisplayCutout
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.development.ui.compose.BuildNumber
@@ -151,7 +155,7 @@ constructor(
 
     override val userActions: Flow<Map<UserAction, UserActionResult>> = actionsViewModel.actions
 
-    override val alwaysCompose: Boolean = false
+    override val alwaysCompose: Boolean = true
 
     override suspend fun activate(): Nothing {
         actionsViewModel.activate()
@@ -190,11 +194,11 @@ constructor(
         val animatedBlurRadiusPx: Float by
             animateFloatAsState(targetValue = targetBlurRadiusPx, label = "NSOverlay-blurRadius")
 
-        // Set the bounds to null when the QuickSettings overlay disappears.
-        DisposableEffectWithLifecycle(Unit) {
-            onDispose {
+        LifecycleStartEffect(Unit) {
+            onStopOrDispose {
                 contentViewModel.onPanelShapeInWindowChanged(null)
                 contentViewModel.onShadeOverlayBoundsChanged(null)
+                quickSettingsContainerViewModel.editModeViewModel.stopEditing()
             }
         }
 
@@ -210,6 +214,7 @@ constructor(
                 OverlayShade.Dimensions.PanelWidth
             }
 
+        val blurRadiusDp = with(LocalDensity.current) { animatedBlurRadiusPx.toDp() }
         CompositionLocalProvider(
             LocalNestUiQsStyle provides isNestUi,
             LocalAutoBrightnessController provides autoBrightnessController,
@@ -218,7 +223,9 @@ constructor(
                 modifier =
                     modifier
                         .graphicsLayer { alpha = contentAlphaFromBrightnessMirror }
-                        .blur(with(LocalDensity.current) { animatedBlurRadiusPx.toDp() })
+                        .thenIf(animatedBlurRadiusPx > 0f) {
+                            Modifier.blur(blurRadiusDp)
+                        }
                         .thenIf(showBrightnessMirror) { Modifier.gesturesDisabled() }
             ) {
                 OverlayShade(
@@ -229,14 +236,16 @@ constructor(
                     onScrimClicked = contentViewModel::onScrimClicked,
                     panelWidth = panelWidth,
                     onBackgroundPlaced = { bounds, topCornerRadius, bottomCornerRadius ->
-                        contentViewModel.onShadeOverlayBoundsChanged(bounds)
-                        contentViewModel.onPanelShapeInWindowChanged(
-                            ShadeScrimShape(
-                                bounds = ShadeScrimBounds(bounds),
-                                topRadius = topCornerRadius.roundToInt(),
-                                bottomRadius = bottomCornerRadius.roundToInt(),
+                        if (isAlwaysComposedContentVisible()) {
+                            contentViewModel.onShadeOverlayBoundsChanged(bounds)
+                            contentViewModel.onPanelShapeInWindowChanged(
+                                ShadeScrimShape(
+                                    bounds = ShadeScrimBounds(bounds),
+                                    topRadius = topCornerRadius.roundToInt(),
+                                    bottomRadius = bottomCornerRadius.roundToInt(),
+                                )
                             )
-                        )
+                        }
                     },
                     header = {
                         if (contentViewModel.showHeader) {
@@ -376,21 +385,31 @@ private fun ContentScope.QuickSettingsLayout(
     modifier: Modifier = Modifier,
 ) {
     val isNestUi = LocalNestUiQsStyle.current
+    val isFullWidthShade = LocalSceneContainerPreloadedResources.current.isFullWidthShade
+    val cutoutLocation = LocalDisplayCutout.current().location
     val maxContentWidth = dimensionResource(id = R.dimen.nestui_qs_max_content_width)
+    val horizontalPadding =
+        if (isFullWidthShade) dimensionResource(id = R.dimen.qs_horizontal_margin)
+        else QuickSettingsShade.Dimensions.HorizontalPadding
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = QuickSettingsShade.Dimensions.HorizontalPadding),
+                .thenIf(isFullWidthShade && cutoutLocation != CutoutLocation.CENTER) {
+                    Modifier.displayCutoutPadding()
+                }
+                .padding(horizontal = horizontalPadding),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier =
-                Modifier.thenIf(isNestUi) { Modifier.widthIn(max = maxContentWidth) }
+                Modifier.thenIf(isNestUi && !isFullWidthShade) {
+                        Modifier.widthIn(max = maxContentWidth)
+                    }
                     .fillMaxWidth(),
         ) {
-        if (LocalSceneContainerPreloadedResources.current.isFullWidthShade) {
+        if (isFullWidthShade) {
             QuickSettingsOverlayPrivacyChip(qsContainerViewModel.shadeHeaderViewModel)
             VerticalSeparator(QuickSettingsShade.Dimensions.ShortPadding)
             QuickSettingsOverlayHeader(
@@ -421,7 +440,21 @@ private fun ContentScope.QuickSettingsLayout(
 
         VerticalSeparator(QuickSettingsShade.Dimensions.ToolbarBottomPadding)
 
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        val scrollState = rememberScrollState()
+        val isScrollable =
+            layoutState.isIdle(Overlays.QuickSettingsShade) ||
+                layoutState.isTransitioning(from = Overlays.QuickSettingsShade)
+
+        LaunchedEffect(isScrollable) {
+            if (!isScrollable) {
+                scrollState.scrollTo(0)
+            }
+        }
+
+        Column(
+            modifier =
+                Modifier.fillMaxWidth().verticalScroll(scrollState, enabled = isScrollable)
+        ) {
             Media(
                 viewModelFactory = qsContainerViewModel.mediaViewModelFactory,
                 presentationStyle = MediaPresentationStyle.Default,
@@ -513,10 +546,17 @@ private fun ContentScope.QuickSettingsLayout(
 
             VerticalSeparator(QuickSettingsShade.Dimensions.VerticalPadding)
 
+            var listening by remember { mutableStateOf(false) }
+            LifecycleStartEffect(Unit) {
+                listening = true
+                onStopOrDispose { listening = false }
+            }
+
             GridAnchor()
             TileGrid(
                 viewModel = qsContainerViewModel.tileGridViewModel,
                 modifier = Modifier.fillMaxWidth(),
+                listening = { listening },
                 enableRevealEffect = TileRevealFlag.isEnabled,
             )
 

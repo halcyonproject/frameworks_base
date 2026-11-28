@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -112,6 +113,7 @@ fun VerticalSpannedGrid(
     spans: List<Int>,
     modifier: Modifier = Modifier,
     keys: (spanIndex: Int) -> Any = { it },
+    columnSpacingProvider: (Density.(crossAxisSizePx: Int) -> Dp)? = null,
     composables:
         @Composable
         BoxScope.(spanIndex: Int, column: Int, isFirstInRow: Boolean, isLastInRow: Boolean) -> Unit,
@@ -124,6 +126,7 @@ fun VerticalSpannedGrid(
         isVertical = true,
         modifier = modifier,
         keys = keys,
+        columnSpacingProvider = columnSpacingProvider,
         composables = composables,
     )
 }
@@ -137,11 +140,11 @@ private fun SpannedGrid(
     isVertical: Boolean,
     modifier: Modifier = Modifier,
     keys: (spanIndex: Int) -> Any = { it },
+    columnSpacingProvider: (Density.(crossAxisSizePx: Int) -> Dp)? = null,
     composables:
         @Composable
         BoxScope.(spanIndex: Int, secondaryAxis: Int, isFirst: Boolean, isLast: Boolean) -> Unit,
 ) {
-    val crossAxisArrangement = Arrangement.spacedBy(crossAxisSpacing)
     spans.forEachIndexed { index, span ->
         check(span in 1..primarySpaces) {
             "Span out of bounds. Span at index $index has value of $span which is outside of the " +
@@ -149,7 +152,9 @@ private fun SpannedGrid(
         }
     }
     if (isVertical) {
-        check(crossAxisSpacing >= 0.dp) { "Negative columnSpacing $crossAxisSpacing" }
+        if (columnSpacingProvider == null) {
+            check(crossAxisSpacing >= 0.dp) { "Negative columnSpacing $crossAxisSpacing" }
+        }
         check(mainAxisSpacing >= 0.dp) { "Negative rowSpacing $mainAxisSpacing" }
     } else {
         check(mainAxisSpacing >= 0.dp) { "Negative columnSpacing $mainAxisSpacing" }
@@ -209,6 +214,15 @@ private fun SpannedGrid(
         check(measurables.size == spans.size)
         val crossAxisSize = if (isVertical) constraints.maxWidth else constraints.maxHeight
         check(crossAxisSize != Constraints.Infinity) { "Width must be constrained" }
+        val effectiveCrossAxisSpacing =
+            if (isVertical && columnSpacingProvider != null) {
+                columnSpacingProvider(crossAxisSize).also {
+                    check(it >= 0.dp) { "Negative columnSpacing $it" }
+                }
+            } else {
+                crossAxisSpacing
+            }
+        val effectiveCrossAxisArrangement = Arrangement.spacedBy(effectiveCrossAxisSpacing)
         if (slotPositionsAndSizesCache.sizes.size != primarySpaces) {
             slotPositionsAndSizesCache.sizes = IntArray(primarySpaces)
             slotPositionsAndSizesCache.positions = IntArray(primarySpaces)
@@ -216,12 +230,12 @@ private fun SpannedGrid(
         calculateCellsCrossAxisSize(
             crossAxisSize,
             primarySpaces,
-            crossAxisSpacing.roundToPx(),
+            effectiveCrossAxisSpacing.roundToPx(),
             slotPositionsAndSizesCache.sizes,
         )
         val cellSizesInCrossAxis = slotPositionsAndSizesCache.sizes
         // with is needed because of the double receiver (Density, Arrangement).
-        with(crossAxisArrangement) {
+        with(effectiveCrossAxisArrangement) {
             arrange(
                 crossAxisSize,
                 slotPositionsAndSizesCache.sizes,

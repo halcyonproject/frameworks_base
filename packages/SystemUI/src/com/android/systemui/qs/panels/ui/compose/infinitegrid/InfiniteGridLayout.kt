@@ -16,7 +16,6 @@
 
 package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
@@ -106,58 +105,56 @@ constructor(
             remember(sizedTiles) { List(sizedTiles.size) { BounceableTileViewModel() } }
         val spans by remember(sizedTiles) { derivedStateOf { sizedTiles.fastMap { it.width } } }
         val isNestUi = LocalNestUiQsStyle.current
-        BoxWithConstraints(modifier = modifier) {
-            val totalWidth = maxWidth
-            val columnSpacing =
+        val tileHeight = TileHeight
+        val nestUiColumnSpacing = dimensionResource(R.dimen.nestui_qs_tile_margin_horizontal)
+        val columnSpacing =
+            if (isNestUi) nestUiColumnSpacing
+            else dimensionResource(R.dimen.qs_tile_margin_horizontal)
+        val rowSpacing =
+            if (isNestUi) dimensionResource(R.dimen.nestui_qs_tile_margin_vertical)
+            else dimensionResource(R.dimen.qs_tile_margin_vertical)
+
+        VerticalSpannedGrid(
+            columns = columns,
+            columnSpacing = columnSpacing,
+            rowSpacing = rowSpacing,
+            spans = spans,
+            keys = { sizedTiles[it].tile.spec },
+            modifier = modifier.fillMaxWidth(),
+            columnSpacingProvider =
                 if (isNestUi && columns == 4) {
-                    val tileHeight = TileHeight
-                    val computedGap = (totalWidth - tileHeight * 4) / 3
-                    if (computedGap >= 8.dp) computedGap
-                    else dimensionResource(R.dimen.nestui_qs_tile_margin_horizontal)
-                } else if (isNestUi) {
-                    dimensionResource(R.dimen.nestui_qs_tile_margin_horizontal)
+                    { crossAxisSizePx ->
+                        val totalWidth = crossAxisSizePx.toDp()
+                        val computedGap = (totalWidth - tileHeight * 4) / 3
+                        if (computedGap >= 8.dp) computedGap else nestUiColumnSpacing
+                    }
                 } else {
-                    dimensionResource(R.dimen.qs_tile_margin_horizontal)
-                }
-            val rowSpacing =
-                if (isNestUi) {
-                    dimensionResource(R.dimen.nestui_qs_tile_margin_vertical)
-                } else {
-                    dimensionResource(R.dimen.qs_tile_margin_vertical)
-                }
+                    null
+                },
+        ) { spanIndex, column, isFirstInColumn, isLastInColumn ->
+            val it = sizedTiles[spanIndex]
 
-            VerticalSpannedGrid(
-                columns = columns,
-                columnSpacing = columnSpacing,
-                rowSpacing = rowSpacing,
-                spans = spans,
-                keys = { sizedTiles[it].tile.spec },
-                modifier = Modifier.fillMaxWidth(),
-            ) { spanIndex, column, isFirstInColumn, isLastInColumn ->
-                val it = sizedTiles[spanIndex]
-
-                Element(it.tile.spec.toElementKey(), Modifier) {
-                    Tile(
-                        tile = it.tile,
-                        iconOnly = iconTilesViewModel.isIconTile(it.tile.spec),
-                        squishiness = { squishiness },
-                        tileHapticsViewModelFactory = tileHapticsViewModelFactory,
-                        coroutineScope = scope,
-                        bounceableInfo =
-                            bounceables.bounceableInfo(
-                                it,
-                                index = spanIndex,
-                                column = column,
-                                columns = columns,
-                                isFirstInRow = isFirstInColumn,
-                                isLastInRow = isLastInColumn,
-                            ),
-                        detailsViewModel = detailsViewModel,
-                        isVisible = listening,
-                        requestToggleTextFeedback = textFeedbackViewModel::requestShowFeedback,
-                        enableRevealEffect = enableRevealEffect,
-                    )
-                }
+            Element(it.tile.spec.toElementKey(), Modifier) {
+                Tile(
+                    tile = it.tile,
+                    iconOnly = iconTilesViewModel.isIconTile(it.tile.spec),
+                    squishiness = { squishiness },
+                    tileHapticsViewModelFactory = tileHapticsViewModelFactory,
+                    coroutineScope = scope,
+                    bounceableInfo =
+                        bounceables.bounceableInfo(
+                            it,
+                            index = spanIndex,
+                            column = column,
+                            columns = columns,
+                            isFirstInRow = isFirstInColumn,
+                            isLastInRow = isLastInColumn,
+                        ),
+                    detailsViewModel = detailsViewModel,
+                    isVisible = listening,
+                    requestToggleTextFeedback = textFeedbackViewModel::requestShowFeedback,
+                    enableRevealEffect = enableRevealEffect,
+                )
             }
         }
 
