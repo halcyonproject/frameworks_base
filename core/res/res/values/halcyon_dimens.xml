@@ -6,12 +6,8 @@
     <dimen name="pocket_mode_illustration_width">175dp</dimen>
     <dimen name="pocket_mode_illustration_height">350dp</dimen>
     <dimen name="pocket_mode_illustration_margin_top">56dp</dimen>
-    <dimen name="pocket_mode_title_size">24sp</dimen>
-    <dimen name="pocket_mode_title_margin_horizontal">56dp</dimen>
-    <dimen name="pocket_mode_instructions_container_margin_horizontal">24dp</dimen>
-    <dimen name="pocket_mode_instructions_container_margin_top">56dp</dimen>
-    <dimen name="pocket_mode_instructions_title_size">16sp</dimen>
-    <dimen name="pocket_mode_instructions_steps_margin_top">8dp</dimen>
-    <dimen name="pocket_mode_instructions_step_size">14sp</dimen>
-    <dimen name="pocket_mode_instructions_step_margin_top">8dp</dimen>
+    <dimen name="pocket_mode_content_margin_top">130dp</dimen>
+    <dimen name="pocket_mode_text_size">16sp</dimen>
+    <dimen name="pocket_mode_text_margin_top">85dp</dimen>
+    <dimen name="pocket_mode_text_margin_horizontal">24dp</dimen>
 </resources>
