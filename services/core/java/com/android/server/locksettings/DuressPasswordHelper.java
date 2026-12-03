@@ -92,8 +92,18 @@ public class DuressPasswordHelper {
             return;
         }
 
-        DuressCredential.validate(pin, CREDENTIAL_TYPE_PIN);
-        DuressCredential.validate(password, CREDENTIAL_TYPE_PASSWORD);
+        if (!pin.isNone()) {
+            DuressCredential.validate(pin, CREDENTIAL_TYPE_PIN);
+            if (!ownerCredential.isNone() && ownerCredential.equals(pin)) {
+                throw new IllegalArgumentException("duress PIN cannot match owner credential");
+            }
+        }
+        if (!password.isNone()) {
+            DuressCredential.validate(password, CREDENTIAL_TYPE_PASSWORD);
+            if (!ownerCredential.isNone() && ownerCredential.equals(password)) {
+                throw new IllegalArgumentException("duress password cannot match owner credential");
+            }
+        }
 
         // exception handling is delegated to the caller
         DuressCredentials.create(spManager, pin, password).save(lockSettingsStorage);
@@ -110,7 +120,8 @@ public class DuressPasswordHelper {
             case CREDENTIAL_TYPE_PIN:
             case CREDENTIAL_TYPE_PASSWORD:
                 DuressCredentials dc = DuressCredentials.maybeGet(lockSettingsStorage);
-                return dc != null && dc.get(credentialType).verify(spManager, credential);
+                DuressCredential c = dc != null ? dc.get(credentialType) : null;
+                return c != null && c.verify(spManager, credential);
             default:
                 return false;
         }

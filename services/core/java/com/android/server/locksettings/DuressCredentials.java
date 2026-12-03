@@ -18,15 +18,18 @@ import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_PASSW
 import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_PIN;
 
 class DuressCredentials {
-    final DuressCredential pin;
-    final DuressCredential password;
+    @Nullable final DuressCredential pin;
+    @Nullable final DuressCredential password;
 
-    DuressCredentials(DuressCredential pin, DuressCredential password) {
-        if (pin.getType() != CREDENTIAL_TYPE_PIN) {
+    DuressCredentials(@Nullable DuressCredential pin, @Nullable DuressCredential password) {
+        if (pin == null && password == null) {
+            throw new IllegalArgumentException("at least one duress credential must be set");
+        }
+        if (pin != null && pin.getType() != CREDENTIAL_TYPE_PIN) {
             throw new IllegalArgumentException();
         }
         this.pin = pin;
-        if (password.getType() != CREDENTIAL_TYPE_PASSWORD) {
+        if (password != null && password.getType() != CREDENTIAL_TYPE_PASSWORD) {
             throw new IllegalArgumentException();
         }
         this.password = password;
@@ -34,8 +37,9 @@ class DuressCredentials {
 
     static DuressCredentials create(SyntheticPasswordManager spm,
                                     LockscreenCredential pin, LockscreenCredential password) {
-        return new DuressCredentials(DuressCredential.create(pin, spm),
-                DuressCredential.create(password, spm));
+        DuressCredential duressPin = pin.isNone() ? null : DuressCredential.create(pin, spm);
+        DuressCredential duressPassword = password.isNone() ? null : DuressCredential.create(password, spm);
+        return new DuressCredentials(duressPin, duressPassword);
     }
 
     private static final String LOCK_SETTINGS_STORAGE_KEY = "duress_credentials";
@@ -58,6 +62,7 @@ class DuressCredentials {
         lss.removeKey(LOCK_SETTINGS_STORAGE_KEY, LOCK_SETTINGS_STORAGE_USER_ID);
     }
 
+    @Nullable
     DuressCredential get(int type) {
         return switch (type) {
             case CREDENTIAL_TYPE_PIN -> pin;
@@ -66,15 +71,21 @@ class DuressCredentials {
         };
     }
 
-    private static final int VERSION = 0;
+    private static final int VERSION = 1;
 
     private String serialize() {
         var bos = new ByteArrayOutputStream(1000);
         var s = new DataOutputStream(bos);
         try {
             s.writeByte(VERSION);
-            pin.serialize(s);
-            password.serialize(s);
+            s.writeBoolean(pin != null);
+            if (pin != null) {
+                pin.serialize(s);
+            }
+            s.writeBoolean(password != null);
+            if (password != null) {
+                password.serialize(s);
+            }
         } catch (IOException e) {
             // ByteArrayOutputStream never throws IOException
             throw new IllegalStateException(e);
@@ -90,8 +101,15 @@ class DuressCredentials {
             if (version > VERSION) {
                 throw new IllegalArgumentException(str);
             }
-            var pin = DuressCredential.deserialize(s);
-            var password = DuressCredential.deserialize(s);
+            final DuressCredential pin;
+            final DuressCredential password;
+            if (version == 0) {
+                pin = DuressCredential.deserialize(s);
+                password = DuressCredential.deserialize(s);
+            } else {
+                pin = s.readBoolean() ? DuressCredential.deserialize(s) : null;
+                password = s.readBoolean() ? DuressCredential.deserialize(s) : null;
+            }
             if (s.available() != 0) {
                 throw new IllegalArgumentException(str);
             }
