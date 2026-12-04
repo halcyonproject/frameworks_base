@@ -16,9 +16,13 @@
 
 package com.android.systemui.volume.dialog.sliders.domain.interactor
 
+import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.AudioSystem
+import android.os.UserHandle
+import android.provider.Settings
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.volume.VolumeDialogControllerImpl
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialog
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
@@ -30,7 +34,11 @@ import com.android.systemui.volume.dialog.sliders.domain.model.VolumeDialogSlide
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -44,11 +52,15 @@ private const val DEFAULT_STREAM = AudioManager.STREAM_MUSIC
 class VolumeDialogSlidersInteractor
 @Inject
 constructor(
+    @Application private val context: Context,
+    private val audioManager: AudioManager,
     volumeDialogStateInteractor: VolumeDialogStateInteractor,
     private val packageManager: PackageManager,
     @VolumeDialog private val coroutineScope: CoroutineScope,
 ) {
 
+    private val isAppVolumesExpanded = MutableStateFlow(false)
+    val isAppVolumesExpandedState: StateFlow<Boolean> = isAppVolumesExpanded.asStateFlow()
     private val streamsSorter = StreamsSorter()
     val sliders: Flow<VolumeDialogSlidersModel> =
         volumeDialogStateInteractor.volumeDialogState
@@ -64,16 +76,46 @@ constructor(
             .runningReduce { sliderTypes, newSliderTypes ->
                 sliderTypes.apply { addAll(newSliderTypes) }
             }
-            .map { sliderTypes ->
+            .combine(isAppVolumesExpanded) { sliderTypes, expanded ->
                 val primarySlider = sliderTypes.firstOrNull()
-                primarySlider ?: return@map null
+                primarySlider ?: return@combine null
+                val appSliders = if (expanded) getActiveAppVolumeSliders() else emptyList()
                 VolumeDialogSlidersModel(
                     slider = primarySlider,
-                    floatingSliders = sliderTypes.drop(1),
+                    floatingSliders = sliderTypes.drop(1) + appSliders,
                 )
             }
             .stateIn(coroutineScope, SharingStarted.Eagerly, null)
             .filterNotNull()
+
+    fun hasActiveAppVolumes(): Boolean = getActiveAppVolumeSliders().isNotEmpty()
+
+    fun toggleAppVolumes(): Boolean {
+        if (isAppVolumesExpanded.value) {
+            isAppVolumesExpanded.value = false
+            return true
+        }
+        if (getActiveAppVolumeSliders().isNotEmpty()) {
+            isAppVolumesExpanded.value = true
+            return true
+        }
+        return false
+    }
+
+    private fun getActiveAppVolumeSliders(): List<VolumeDialogSliderType.AppVolume> {
+        val showAppVolume =
+            Settings.System.getIntForUser(
+                context.contentResolver,
+                Settings.System.SHOW_APP_VOLUME,
+                0,
+                UserHandle.USER_CURRENT,
+            ) == 1
+        if (!showAppVolume) return emptyList()
+        return audioManager
+            .listAppVolumes()
+            .filter { it.isActive }
+            .map { VolumeDialogSliderType.AppVolume(it.packageName) }
+    }
 
     private fun shouldShowSliders(
         stateModel: VolumeDialogStateModel,

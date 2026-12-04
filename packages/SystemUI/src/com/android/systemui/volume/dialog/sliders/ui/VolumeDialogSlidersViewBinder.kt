@@ -22,6 +22,7 @@ import android.graphics.drawable.LayerDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import androidx.annotation.LayoutRes
 import androidx.compose.ui.util.fastForEachIndexed
 import com.android.app.tracing.coroutines.launchInTraced
@@ -158,7 +159,25 @@ private fun ViewGroup.ensureChildCount(@LayoutRes viewLayoutId: Int, count: Int)
         }
         childCountDelta < 0 -> {
             val inflater = LayoutInflater.from(context)
-            repeat(-childCountDelta) { inflater.inflate(viewLayoutId, this, true) }
+            val startOffsetPx = 48f * resources.displayMetrics.density
+            val expressiveInterpolator = PathInterpolator(0.34f, 1.56f, 0.64f, 1f)
+            repeat(-childCountDelta) { index ->
+                val child = inflater.inflate(viewLayoutId, this, false)
+                child.alpha = 0f
+                child.translationX = startOffsetPx
+                child.scaleX = 0.85f
+                child.scaleY = 0.92f
+                addView(child)
+                child.animate()
+                    .alpha(1f)
+                    .translationX(0f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(280L)
+                    .setStartDelay(index * 40L)
+                    .setInterpolator(expressiveInterpolator)
+                    .start()
+            }
         }
     }
 }

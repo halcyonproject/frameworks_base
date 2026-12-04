@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Dp
@@ -173,11 +174,19 @@ private fun VolumeDialogSlider(
                 activeTrackEndIcon = { iconsState ->
                     SliderIcon(
                         icon = {
-                            Icon(
-                                icon = sliderStateModel.icon,
-                                tint = null,
-                                modifier = Modifier.size(dimensions.iconSize),
-                            )
+                            if (sliderStateModel.isAppIcon) {
+                                Icon(
+                                    icon = sliderStateModel.icon,
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(dimensions.iconSize),
+                                )
+                            } else {
+                                Icon(
+                                    icon = sliderStateModel.icon,
+                                    tint = null,
+                                    modifier = Modifier.size(dimensions.iconSize),
+                                )
+                            }
                         },
                         isVisible = !iconsState.isInactiveTrackEndIconVisible,
                     )
@@ -185,11 +194,19 @@ private fun VolumeDialogSlider(
                 inactiveTrackEndIcon = { iconsState ->
                     SliderIcon(
                         icon = {
-                            Icon(
-                                icon = sliderStateModel.icon,
-                                tint = null,
-                                modifier = Modifier.size(dimensions.iconSize),
-                            )
+                            if (sliderStateModel.isAppIcon) {
+                                Icon(
+                                    icon = sliderStateModel.icon,
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(dimensions.iconSize),
+                                )
+                            } else {
+                                Icon(
+                                    icon = sliderStateModel.icon,
+                                    tint = null,
+                                    modifier = Modifier.size(dimensions.iconSize),
+                                )
+                            }
                         },
                         isVisible = iconsState.isInactiveTrackEndIconVisible,
                     )

@@ -102,7 +102,7 @@ constructor(
                             LottieCompositionFactory.fromRawRes(context, R.raw.audio_bars_out)
                                 .await()
                                 .toDrawable { setColor(color) },
-                        idle = context.getDrawable(R.drawable.ic_tuner)!!,
+                        idle = context.getDrawable(R.drawable.ic_volume_dialog_more_horiz)!!,
                     )
                 )
             }

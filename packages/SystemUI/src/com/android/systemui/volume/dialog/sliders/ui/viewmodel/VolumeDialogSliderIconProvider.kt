@@ -60,6 +60,20 @@ constructor(
         }
     }
 
+    fun getAppIcon(packageName: String): Flow<Icon.Loaded> {
+        return flow {
+            val drawable =
+                withContext(uiBackgroundContext) {
+                    try {
+                        context.packageManager.getApplicationIcon(packageName)
+                    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+                        context.getDrawable(R.drawable.ic_volume_media)!!
+                    }
+                }
+            emit(Icon.Loaded(drawable = drawable, contentDescription = null))
+        }
+    }
+
     fun getCastIcon(isMuted: Boolean): Flow<Icon.Loaded> {
         return flow {
             val iconRes =

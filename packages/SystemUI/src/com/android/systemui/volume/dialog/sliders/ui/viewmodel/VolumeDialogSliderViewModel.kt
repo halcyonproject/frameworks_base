@@ -104,6 +104,9 @@ constructor(
                             is VolumeDialogSliderType.AudioSharingStream -> {
                                 volumeDialogSliderIconProvider.getAudioSharingIcon(isMuted)
                             }
+                            is VolumeDialogSliderType.AppVolume -> {
+                                volumeDialogSliderIconProvider.getAppIcon(sliderType.packageName)
+                            }
                         }
                     }
                 },
@@ -132,7 +135,13 @@ constructor(
                     isDisabled = isDisabledByZenMode,
                     valueRange = model.levelMin.toFloat()..model.levelMax.toFloat(),
                     icon = icon,
-                    label = model.streamLabel(context),
+                    label =
+                        if (sliderType is VolumeDialogSliderType.AppVolume) {
+                            ""
+                        } else {
+                            model.streamLabel(context)
+                        },
+                    isAppIcon = sliderType is VolumeDialogSliderType.AppVolume,
                 )
             }
             .stateIn(coroutineScope, SharingStarted.Eagerly, null)

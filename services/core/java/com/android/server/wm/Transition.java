@@ -2910,24 +2910,8 @@ class Transition implements BLASTSyncEngine.TransactionReadyListener {
         final WindowContainer parent = navToken.getParent();
         t.setLayer(navToken.getSurfaceControl(), navToken.getLastLayer());
 
-        boolean animate = false;
-        // Search for the home task. If it is supposed to be visible, then the navbar is not at
-        // the bottom of the screen, so we need to animate it.
-        for (int i = 0; i < mTargets.size(); ++i) {
-            final Task task = mTargets.get(i).mContainer.asTask();
-            if (task == null || !task.isActivityTypeHomeOrRecents()) continue;
-            animate = task.isVisibleRequested();
-            break;
-        }
-
-        if (animate) {
-            final NavBarFadeAnimationController controller =
-                    new NavBarFadeAnimationController(dc);
-            controller.fadeWindowToken(true);
-        } else {
-            // Reparent the SurfaceControl of nav bar token back.
-            t.reparent(navToken.getSurfaceControl(), parent.getSurfaceControl());
-        }
+        // Reparent the SurfaceControl of nav bar token back without fading out/in.
+        t.reparent(navToken.getSurfaceControl(), parent.getSurfaceControl());
 
         // To apply transactions.
         dc.mWmService.scheduleAnimationLocked();
