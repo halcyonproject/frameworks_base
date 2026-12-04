@@ -68,8 +68,13 @@ public class DuressPasswordHelper {
                 throw new IllegalArgumentException("!ownerCredential.isNone()");
             }
         } else {
-            VerifyCredentialResponse response = lockSettingsService.checkCredential(ownerCredential,
-                    userId, null);
+            LockscreenCredential ownerCopy = ownerCredential.duplicate();
+            VerifyCredentialResponse response;
+            try {
+                response = lockSettingsService.checkCredential(ownerCopy, userId, null);
+            } finally {
+                ownerCopy.zeroize();
+            }
 
             if (!response.isMatched()) {
                 throw new SecurityException("owner credential verification failed; " + response);
