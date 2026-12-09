@@ -63,6 +63,7 @@ import android.provider.DeviceConfig;
 import android.provider.DeviceConfigInterface;
 import android.provider.Settings;
 import android.sysprop.SurfaceFlingerProperties;
+import android.text.TextUtils;
 import android.util.IndentingPrintWriter;
 import android.util.Pair;
 import android.util.Slog;
@@ -102,10 +103,13 @@ import java.io.PrintWriter;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -133,6 +137,7 @@ public class DisplayModeDirector {
     private static final int MSG_REFRESH_RATE_IN_HBM_HDR_CHANGED = 8;
     private static final int MSG_SWITCH_USER = 9;
     private static final int MSG_USER_PREFERRED_HDR_MODE = 10;
+    private static final int MSG_PER_APP_REFRESH_RATE_PACKAGE_CHANGED = 11;
 
     private final Object mLock = new Object();
     private final Context mContext;
@@ -165,6 +170,10 @@ public class DisplayModeDirector {
     private SparseArray<DisplayDeviceConfig> mDisplayDeviceConfigByDisplay = new SparseArray<>();
     // set containing connected external display ids
     private final Set<Integer> mExternalDisplaysConnected = new HashSet<>();
+    // Per-app refresh rate overrides parsed from Settings.System.PER_APP_REFRESH_RATE
+    private volatile Map<String, Float> mPerAppRefreshRates = Collections.emptyMap();
+    @GuardedBy("mLock")
+    private final SparseArray<String> mPerAppRefreshRatePackagesByDisplay = new SparseArray<>();
 
     private SparseBooleanArray mHasArrSupport;
 
@@ -598,6 +607,25 @@ public class DisplayModeDirector {
     }
 
     /**
+     * Updates the focused app package on {@code displayId} for per-app refresh rate overrides.
+     */
+    public void setPerAppRefreshRatePackage(int displayId, @Nullable String packageName) {
+        mHandler.obtainMessage(MSG_PER_APP_REFRESH_RATE_PACKAGE_CHANGED,
+                displayId, 0, packageName).sendToTarget();
+    }
+
+    /**
+     * Returns the configured per-app refresh rate for {@code packageName}, or {@code 0f} if unset.
+     */
+    public float getPerAppRefreshRate(@Nullable String packageName) {
+        if (packageName == null) {
+            return 0f;
+        }
+        final Float rate = mPerAppRefreshRates.get(packageName);
+        return rate != null ? rate : 0f;
+    }
+
+    /**
      * Print the object's state and debug information into the given stream.
      *
      * @param pw The stream to dump information to.
@@ -833,8 +861,25 @@ public class DisplayModeDirector {
 
                 case MSG_SWITCH_USER: {
                     synchronized (mLock) {
+                        mSettingsObserver.updatePerAppRefreshRateSettingLocked();
                         mSettingsObserver.updateRefreshRateSettingLocked();
                         mSettingsObserver.updateModeSwitchingTypeSettingLocked();
+                    }
+                    break;
+                }
+
+                case MSG_PER_APP_REFRESH_RATE_PACKAGE_CHANGED: {
+                    final int displayId = msg.arg1;
+                    final String packageName = (String) msg.obj;
+                    synchronized (mLock) {
+                        if (TextUtils.isEmpty(packageName)) {
+                            mPerAppRefreshRatePackagesByDisplay.delete(displayId);
+                        } else {
+                            mPerAppRefreshRatePackagesByDisplay.put(displayId, packageName);
+                        }
+                        if (mSupportedModesByDisplay.contains(displayId)) {
+                            mSettingsObserver.updateRefreshRateSettingLocked(displayId);
+                        }
                     }
                     break;
                 }
@@ -1021,6 +1066,8 @@ public class DisplayModeDirector {
                 Settings.Secure.getUriFor(Settings.Secure.MATCH_CONTENT_FRAME_RATE);
         private final Uri mLowPowerRefreshRateSetting =
                 Settings.System.getUriFor(Settings.System.LOW_POWER_REFRESH_RATE);
+        private final Uri mPerAppRefreshRateSetting =
+                Settings.System.getUriFor(Settings.System.PER_APP_REFRESH_RATE);
 
         private final Context mContext;
         private final Handler mHandler;
@@ -1090,6 +1137,8 @@ public class DisplayModeDirector {
                     /* notifyDescendants= */ false, this, UserHandle.USER_ALL);
             cr.registerContentObserver(mLowPowerRefreshRateSetting,
                     /* notifyDescendants= */ false, this, UserHandle.USER_SYSTEM);
+            cr.registerContentObserver(mPerAppRefreshRateSetting,
+                    /* notifyDescendants= */ false, this, UserHandle.USER_ALL);
             mInjector.registerDisplayListener(mDisplayListener, mHandler);
 
             float deviceConfigDefaultPeakRefresh =
@@ -1099,6 +1148,7 @@ public class DisplayModeDirector {
             }
 
             synchronized (mLock) {
+                updatePerAppRefreshRateSettingLocked();
                 updateRefreshRateSettingLocked();
                 updateLowPowerModeSettingLocked();
                 updateModeSwitchingTypeSettingLocked();
@@ -1135,6 +1185,9 @@ public class DisplayModeDirector {
                     updateLowPowerModeSettingLocked();
                 } else if (mMatchContentFrameRateSetting.equals(uri)) {
                     updateModeSwitchingTypeSettingLocked();
+                } else if (mPerAppRefreshRateSetting.equals(uri)) {
+                    updatePerAppRefreshRateSettingLocked();
+                    updateRefreshRateSettingLocked();
                 }
             }
         }
@@ -1230,6 +1283,37 @@ public class DisplayModeDirector {
             }
         }
 
+        @GuardedBy("mLock")
+        private void updatePerAppRefreshRateSettingLocked() {
+            final String raw = Settings.System.getStringForUser(mContext.getContentResolver(),
+                    Settings.System.PER_APP_REFRESH_RATE, UserHandle.USER_CURRENT);
+            if (TextUtils.isEmpty(raw)) {
+                mPerAppRefreshRates = Collections.emptyMap();
+                return;
+            }
+            final Map<String, Float> parsed = new HashMap<>();
+            for (String entry : raw.split(",")) {
+                final int sep = entry.indexOf('=');
+                if (sep <= 0 || sep >= entry.length() - 1) {
+                    continue;
+                }
+                final String pkg = entry.substring(0, sep).trim();
+                final String rateStr = entry.substring(sep + 1).trim();
+                if (pkg.isEmpty()) {
+                    continue;
+                }
+                try {
+                    final float rate = Float.parseFloat(rateStr);
+                    if (rate > 0f && Float.isFinite(rate)) {
+                        parsed.put(pkg, rate);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Ignore malformed per-app refresh rate entry.
+                }
+            }
+            mPerAppRefreshRates = Collections.unmodifiableMap(parsed);
+        }
+
         /**
          * Update refresh rate settings for a specific display
          * @param displayId The display ID
@@ -1259,14 +1343,37 @@ public class DisplayModeDirector {
                 peakRefreshRate = highestRefreshRate;
             }
 
+            final String perAppPackage = mPerAppRefreshRatePackagesByDisplay.get(displayId);
+            final float perAppRefreshRate = getPerAppRefreshRate(perAppPackage);
+            final boolean hasPerAppOverride = perAppRefreshRate > 0f;
+            if (hasPerAppOverride) {
+                final float clampedPerApp = Math.min(perAppRefreshRate, highestRefreshRate);
+                peakRefreshRate = clampedPerApp;
+                minRefreshRate = (minRefreshRate <= 0f || isExternalDisplayLocked(displayId))
+                        ? 0f : clampedPerApp;
+            }
+
             updateRefreshRateSettingLocked(minRefreshRate, peakRefreshRate, mDefaultRefreshRate,
-                    displayId);
+                    displayId, hasPerAppOverride);
         }
 
         @GuardedBy("mLock")
         private void updateRefreshRateSettingLocked(float minRefreshRate, float peakRefreshRate,
                 float defaultRefreshRate, int displayId) {
-            if (isExternalDisplayLocked(displayId)) {
+            updateRefreshRateSettingLocked(minRefreshRate, peakRefreshRate, defaultRefreshRate,
+                    displayId, false /* hasPerAppOverride */);
+        }
+
+        @GuardedBy("mLock")
+        private void updateRefreshRateSettingLocked(float minRefreshRate, float peakRefreshRate,
+                float defaultRefreshRate, int displayId, boolean hasPerAppOverride) {
+            if (isExternalDisplayLocked(displayId) && !hasPerAppOverride) {
+                mVotesStorage.updateVote(displayId, Vote.PRIORITY_USER_SETTING_PEAK_REFRESH_RATE,
+                        null);
+                mVotesStorage.updateVote(displayId,
+                        Vote.PRIORITY_USER_SETTING_PEAK_RENDER_FRAME_RATE, null);
+                mVotesStorage.updateVote(displayId,
+                        Vote.PRIORITY_USER_SETTING_MIN_RENDER_FRAME_RATE, null);
                 if (mLoggingEnabled) {
                     Slog.d(TAG, "skip updateRefreshRateSettingLocked for external display "
                             + displayId);
@@ -1543,6 +1650,7 @@ public class DisplayModeDirector {
                 mDefaultModeByDisplay.remove(displayId);
                 mDisplayDeviceConfigByDisplay.remove(displayId);
                 mSettingsObserver.removeRefreshRateSetting(displayId);
+                mPerAppRefreshRatePackagesByDisplay.delete(displayId);
                 mHasArrSupport.delete(displayId);
             }
             updateLayoutLimitedFrameRate(displayId, null);

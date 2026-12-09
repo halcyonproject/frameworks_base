@@ -281,6 +281,18 @@ public abstract class DisplayManagerInternal {
             boolean disableHdrConversion, boolean inTraversal);
 
     /**
+     * Notifies display manager of the active foreground app package on a logical display
+     * for per-app refresh rate overrides.
+     */
+    public abstract void setPerAppRefreshRatePackage(int displayId, @Nullable String packageName);
+
+    /**
+     * Returns the user-configured per-app refresh rate for {@code packageName}, or {@code 0f}
+     * if unset.
+     */
+    public abstract float getPerAppRefreshRate(@Nullable String packageName);
+
+    /**
      * Applies an offset to the contents of a display, for example to avoid burn-in.
      * <p>
      * TODO: Technically this should be associated with a physical rather than logical

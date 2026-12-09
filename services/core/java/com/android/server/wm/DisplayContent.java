@@ -622,6 +622,9 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
      */
     WindowState mCurrentFocus = null;
 
+    @Nullable
+    private String mLastPerAppRefreshRatePackage;
+
     /**
      * The foreground app of this display. Windows below this app cannot be the focused window. If
      * the user taps on the area outside of the task of the focused app, we will notify AM about the
@@ -4492,6 +4495,9 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
         }
 
         handleA11yEmbeddedConnectionUpdatesForFocusedWindow();
+        if (!inTransition()) {
+            updatePerAppRefreshRatePackageLocked();
+        }
 
         return true;
     }
@@ -5665,6 +5671,7 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
                     mTmpApplySurfaceChangesTransactionState.preferMinimalPostProcessing,
                     mTmpApplySurfaceChangesTransactionState.disableHdrConversion,
                     true /* inTraversal, must call performTraversalInTrans... below */);
+            updatePerAppRefreshRatePackageLocked();
         }
         // If the display now has content, or no longer has content, update recording.
         updateRecording();
@@ -5683,6 +5690,32 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
         }
 
         finishHoldScreenUpdate();
+    }
+
+    private void updatePerAppRefreshRatePackageLocked() {
+        final String perAppPackage = resolvePerAppRefreshRatePackageLocked();
+        if (!Objects.equals(mLastPerAppRefreshRatePackage, perAppPackage)) {
+            mLastPerAppRefreshRatePackage = perAppPackage;
+            mWmService.mDisplayManagerInternal.setPerAppRefreshRatePackage(
+                    mDisplayId, perAppPackage);
+        }
+    }
+
+    @Nullable
+    private String resolvePerAppRefreshRatePackageLocked() {
+        if (mWmService.mPolicy.isKeyguardShowing()) {
+            return null;
+        }
+        if (mCurrentFocus != null && mCurrentFocus.mActivityRecord != null
+                && !mCurrentFocus.inPinnedWindowingMode()
+                && !mCurrentFocus.isAnimationRunningSelfOrParent()) {
+            return mCurrentFocus.getOwningPackage();
+        }
+        if (mFocusedApp != null && mFocusedApp.isVisibleRequested()
+                && !mFocusedApp.inPinnedWindowingMode()) {
+            return mFocusedApp.packageName;
+        }
+        return null;
     }
 
     private void getBounds(Rect out, @Rotation int rotation) {

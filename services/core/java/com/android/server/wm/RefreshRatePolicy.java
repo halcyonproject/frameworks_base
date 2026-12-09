@@ -240,6 +240,18 @@ class RefreshRatePolicy {
             return w.mFrameRateVote.reset();
         }
 
+        if (w.mActivityRecord != null && !w.inPinnedWindowingMode()) {
+            final float perAppRefreshRate = mWmService.mDisplayManagerInternal
+                    .getPerAppRefreshRate(w.getOwningPackage());
+            if (perAppRefreshRate > 0f) {
+                final float clamped = Math.max(mMinSupportedRefreshRate,
+                        Math.min(mMaxSupportedRefreshRate, perAppRefreshRate));
+                return w.mFrameRateVote.update(clamped,
+                        Surface.FRAME_RATE_COMPATIBILITY_EXACT,
+                        SurfaceControl.FRAME_RATE_SELECTION_STRATEGY_OVERRIDE_CHILDREN);
+            }
+        }
+
         // If the app set a preferredDisplayModeId, the preferred refresh rate is the refresh rate
         // of that mode id.
         if (refreshRateSwitchingType != SWITCHING_TYPE_RENDER_FRAME_RATE_ONLY) {

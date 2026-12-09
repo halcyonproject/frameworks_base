@@ -6774,6 +6774,16 @@ public final class DisplayManagerService extends SystemService {
         }
 
         @Override
+        public void setPerAppRefreshRatePackage(int displayId, @Nullable String packageName) {
+            mDisplayModeDirector.setPerAppRefreshRatePackage(displayId, packageName);
+        }
+
+        @Override
+        public float getPerAppRefreshRate(@Nullable String packageName) {
+            return mDisplayModeDirector.getPerAppRefreshRate(packageName);
+        }
+
+        @Override
         public void setDisplayOffsets(int displayId, int x, int y) {
             setDisplayOffsetsInternal(displayId, x, y);
         }

@@ -7149,6 +7149,12 @@ public final class Settings {
         public static final String SHOW_APP_VOLUME = "show_app_volume";
 
         /**
+         * Comma-separated per-app refresh rate overrides formatted as "packageName=hz".
+         * @hide
+         */
+        public static final String PER_APP_REFRESH_RATE = "per_app_refresh_rate";
+
+        /**
          * Keys we no longer back up under the current schema, but want to continue to
          * process when restoring historical backup datasets.
          *
@@ -7339,6 +7345,7 @@ public final class Settings {
             PRIVATE_SETTINGS.add(VIBRATE_ON_CALLWAITING);
             PRIVATE_SETTINGS.add(VIBRATE_ON_DISCONNECT);
             PRIVATE_SETTINGS.add(FORCE_FULLSCREEN_CUTOUT_APPS);
+            PRIVATE_SETTINGS.add(PER_APP_REFRESH_RATE);
         }
 
         /**
